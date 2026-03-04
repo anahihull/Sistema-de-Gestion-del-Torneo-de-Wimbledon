@@ -1,0 +1,98 @@
+workspace "Wimbledon Tournament System" "Diagrama de componentes del Tournament Service" {
+
+    model {
+        // Actores externos al componente
+        apiGateway = softwareSystem "API Gateway" "Punto de entrada unificado para todas las peticiones." {
+            tags "External"
+        }
+        notificationService = softwareSystem "Notification Service" "Emite actualizaciones en tiempo real a clientes web." {
+            tags "External"
+        }
+
+        // Contenedores externos al Tournament Service
+        db    = softwareSystem "Tournament DB" "Almacena draws, partidos, jugadores y asignaciones de cancha." "MySQL" {
+            tags "Database"
+        }
+        cache = softwareSystem "Redis Cache" "Estado actual de partidos en curso y datos de alta frecuencia." "Redis" {
+            tags "Database"
+        }
+
+        // Tournament Service con sus componentes internos
+        tournamentService = softwareSystem "Tournament Service" "Núcleo de lógica de negocio del torneo." {
+
+            authFilter = container "AuthorizationFilter" "Verifica que solo el Director y voluntarios autorizados ejecuten operaciones de escritura." "Middleware / Filter"
+
+            drawController = container "DrawController" "Recibe peticiones HTTP del API Gateway y las enruta a los servicios internos." "REST Controller"
+
+            drawManagementService = container "DrawManagementService" "Orquesta la creación y modificación de draws; valida reglas del torneo." "Service / Use Case"
+
+            matchScheduler = container "MatchScheduler" "Asigna canchas y horarios; resuelve conflictos por lluvia o lesión." "Service"
+
+            walkoverHandler = container "WalkoverHandler" "Procesa walkovers y bajas de jugadores; actualiza el draw automáticamente." "Command Handler"
+
+            drawRepository = container "DrawRepository" "Abstrae el acceso a MySQL para las entidades Draw, Match y Player." "Repository"
+
+            courtAvailabilityService = container "CourtAvailabilityService" "Consulta el estado actual de canchas desde Redis y expone disponibilidad." "Service"
+
+            notificationPublisher = container "NotificationPublisher" "Emite eventos al Notification Service cuando un draw o resultado cambia." "Publisher / Pub-Sub"
+
+            // Flujo de entrada
+            apiGateway            -> authFilter              "Todas las peticiones entrantes pasan por aquí"        "HTTP"
+            authFilter            -> drawController          "Peticiones autorizadas"                               "HTTP"
+
+            // Ley de Demeter: DrawController solo habla con DrawManagementService
+            drawController        -> drawManagementService   "Delega operaciones de negocio"                        "Llamada interna"
+
+            // IoC: DrawManagementService recibe dependencias inyectadas
+            drawManagementService -> matchScheduler          "Delega asignación de canchas y horarios"              "Llamada interna"
+            drawManagementService -> walkoverHandler         "Delega procesamiento de walkovers"                    "Llamada interna"
+            drawManagementService -> drawRepository          "Lee y escribe entidades del draw"                     "Llamada interna"
+            drawManagementService -> notificationPublisher   "Publica eventos de cambio en el draw"                 "Llamada interna"
+
+            // SoC: cada servicio tiene una única preocupación
+            matchScheduler        -> courtAvailabilityService "Consulta disponibilidad de canchas"                  "Llamada interna"
+            matchScheduler        -> drawRepository           "Lee y actualiza asignaciones de partidos"            "Llamada interna"
+            walkoverHandler       -> drawRepository           "Actualiza estado del draw tras walkover"             "Llamada interna"
+
+            // Acceso a sistemas externos de datos
+            drawRepository        -> db                       "Lee y escribe draws, partidos y jugadores"           "JDBC / MySQL"
+            courtAvailabilityService -> cache                 "Consulta estado de canchas en tiempo real"           "Redis Protocol"
+
+            // Pub-Sub: NotificationPublisher no sabe quién escucha
+            notificationPublisher -> notificationService      "Emite eventos de actualización"                      "HTTP / Eventos"
+        }
+    }
+
+    views {
+        container tournamentService "Componentes_TournamentService" "Diagrama de componentes del Tournament Service" {
+            include *
+            autoLayout lr
+        }
+
+        styles {
+            element "Component" {
+                background #438dd5
+                color #ffffff
+            }
+            element "Container" {
+                background #438dd5
+                color #ffffff
+            }
+            element "Software System" {
+                background #1168bd
+                color #ffffff
+            }
+            element "External" {
+                background #a0a0a0
+                color #ffffff
+            }
+            element "Database" {
+                shape cylinder
+                background #438dd5
+                color #ffffff
+            }
+        }
+
+        theme default
+    }
+}

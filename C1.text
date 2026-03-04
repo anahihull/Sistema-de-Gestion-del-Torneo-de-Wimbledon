@@ -1,0 +1,58 @@
+workspace "Wimbledon Tournament System" "Diagrama de contexto del sistema de gestión del torneo de Wimbledon" {
+
+    model {
+        // Personas
+        audience    = person "Audience"             "Fans, visitantes y prensa que consultan información del torneo."
+        director    = person "Director del torneo"  "Administra y gestiona el torneo desde el Admin UI."
+        umpire      = person "Árbitro de silla"     "Introduce resultados de partidos en tiempo real via MatchMate."
+        volunteers  = person "Voluntarios"          "Consultan y actualizan el draw, confirmando la presencia de jugadores."
+
+        // Sistemas externos
+        website   = softwareSystem "Sitio Web Wimbledon" "Portal web público de Wimbledon." {
+            tags "External"
+        }
+        matchmate = softwareSystem "MatchMate HUB" "Sistema externo que envía eventos en tiempo real via WebSocket." {
+            tags "External"
+        }
+
+        // Sistema principal
+        sgtw = softwareSystem "Sistema Gestión Torneo Wimbledon (SGTW)" "Sistema central que gestiona el torneo: draws, partidos, resultados y administración."
+
+        // Relaciones personas → sistemas
+        audience    -> website  "Consulta información y resultados"
+        director    -> sgtw     "Administra el torneo"                              "Admin UI"
+        volunteers  -> sgtw     "Consulta y actualiza el draw, confirma presencia"  "Admin UI"
+        umpire      -> matchmate "Introduce resultados de partidos"                 "MatchMate App"
+
+        // Relaciones sistemas → SGTW
+        website   -> sgtw "Obtiene datos del torneo"      "REST API"
+        matchmate -> sgtw "Envía eventos en tiempo real"  "WebSocket / JSON"
+    }
+
+    views {
+        systemContext sgtw "Contexto_SGTW" "Diagrama de contexto del Sistema de Gestión del Torneo de Wimbledon" {
+            include *
+            include audience
+            include umpire
+            autoLayout lr
+        }
+
+        styles {
+            element "Person" {
+                shape person
+                background #1168bd
+                color #ffffff
+            }
+            element "Software System" {
+                background #1168bd
+                color #ffffff
+            }
+            element "External" {
+                background #a0a0a0
+                color #ffffff
+            }
+        }
+
+        theme default
+    }
+}

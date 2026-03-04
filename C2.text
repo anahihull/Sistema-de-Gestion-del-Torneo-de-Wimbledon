@@ -1,0 +1,90 @@
+workspace "Wimbledon Tournament System" "Diagrama de contenedores del SGTW" {
+
+    model {
+        // Personas
+        audience    = person "Público"             "Fans, visitantes y prensa que consultan información del torneo."
+        director    = person "Director del torneo"  "Administra y gestiona el torneo desde el Admin UI."
+        umpire      = person "Árbitro de silla"     "Introduce resultados de partidos en tiempo real via MatchMate."
+        volunteers  = person "Voluntarios"          "Consultan y actualizan el draw, confirmando la presencia de jugadores."
+
+        // Sistemas externos
+        website   = softwareSystem "Sitio Web Wimbledon" "Portal web público de Wimbledon." {
+            tags "External"
+        }
+        matchmate = softwareSystem "MatchMate HUB" "Sistema externo que envía eventos en tiempo real via WebSocket." {
+            tags "External"
+        }
+
+        // Sistema principal con contenedores
+        sgtw = softwareSystem "Sistema Gestión Torneo Wimbledon (SGTW)" "Sistema central que gestiona el torneo." {
+
+            adminUI              = container "Admin UI"                  "Interfaz interna para Director y Voluntarios."                        "React"
+            apiGateway           = container "API Gateway"              "Punto de entrada unificado para todas las peticiones."                "API Gateway"
+            tournamentService    = container "Tournament Service"        "Gestiona lógica de negocio del torneo: draws, partidos, jugadores."   "Java / Spring Boot"
+            scoreService         = container "Score Ingestion Service"  "Recibe y procesa resultados de partidos en tiempo real."              "Node.js"
+            notificationService  = container "Notification Service"     "Envía notificaciones y eventos a sistemas externos."                 "Node.js"
+            db                   = container "Tournament DB"            "Almacena toda la información persistente del torneo."                "MySQL" {
+                tags "Database"
+            }
+            cache                = container "Redis Cache"              "Caché de datos de alta frecuencia de lectura."                       "Redis" {
+                tags "Database"
+            }
+        }
+
+        // Relaciones personas → UI
+        audience    -> website   "Consulta información y resultados"
+        director    -> adminUI   "Administra el torneo"                             "Admin UI"
+        volunteers  -> adminUI   "Consulta y actualiza el draw, confirma presencia" "Admin UI"
+        umpire      -> matchmate "Introduce resultados de partidos"                 "MatchMate App"
+
+        // Relaciones UI / sistemas externos → API Gateway
+        website     -> apiGateway   "Obtiene datos del torneo"      "REST API"
+        adminUI     -> apiGateway   "Envía operaciones de gestión"  "REST API"
+        matchmate   -> scoreService "Envía eventos en tiempo real"  "WebSocket / JSON"
+
+        // Relaciones internas entre contenedores
+        apiGateway          -> tournamentService   "Delega operaciones del torneo"
+        apiGateway          -> scoreService        "Delega ingesta de resultados"
+        scoreService        -> db                  "Lee y escribe resultados"
+        tournamentService   -> db                  "Lee y escribe datos del torneo"
+        tournamentService   -> cache               "Lee y escribe caché"
+        scoreService        -> notificationService "Publica eventos de score"
+        notificationService -> website             "Envía notificaciones"  "HTTP / Push"
+    }
+
+    views {
+        container sgtw "Contenedores_SGTW" "Diagrama de contenedores del Sistema de Gestión del Torneo de Wimbledon" {
+            include *
+            include audience
+            include umpire
+            autoLayout lr
+        }
+
+        styles {
+            element "Person" {
+                shape person
+                background #1168bd
+                color #ffffff
+            }
+            element "Software System" {
+                background #1168bd
+                color #ffffff
+            }
+            element "External" {
+                background #a0a0a0
+                color #ffffff
+            }
+            element "Container" {
+                background #438dd5
+                color #ffffff
+            }
+            element "Database" {
+                shape cylinder
+                background #438dd5
+                color #ffffff
+            }
+        }
+
+        theme default
+    }
+}
