@@ -25,12 +25,13 @@
 
 > Liste cada actor humano del sistema, su rol y el tipo de interacción que tiene con el SGTW.
 
-| Actor                              | Rol en el sistema                                                           | Tipo de interacción        |
-| ---------------------------------- | --------------------------------------------------------------------------- | -------------------------- |
-| Director del Torneo (Janet Gibson) | Administra el torneo, crea los draws, asigna canchas y horarios             | Escritura / administración |
-| Árbitro de silla                   | Registra resultados de partidos usando dispositivos MatchMate               | Escritura                  |
-| Voluntarios                        | Ayudan al director verificando presencia de jugadores y consultando el draw | Lectura / actualización    |
-| Público                            | Consulta resultados del torneo para publicaciones                           | Lectura                    |
+| Actor                              | Rol en el sistema                                                                          | Tipo de interacción        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------ | -------------------------- |
+| Director del Torneo (Janet Gibson) | Administra el torneo, crea los draws, asigna canchas y horarios                            | Escritura / administración |
+| Árbitro de silla                   | Registra resultados de partidos usando dispositivos MatchMate                              | Escritura                  |
+| Voluntarios                        | Ayudan al director verificando presencia de jugadores y consultando el draw                | Lectura / actualización    |
+| Público / Fans                     | Consulta resultados del torneo a través del sitio web                                      | Lectura                    |
+| Prensa (Sarah Lim)                 | Consume feed de resultados automatizado; requiere alertas push y acceso al cuadro completo | Lectura / notificación     |
 
 
 
@@ -40,8 +41,9 @@
 
 | Sistema externo        | Descripción                                                          | Tipo de interacción  |
 | ---------------------- | -------------------------------------------------------------------- | -------------------- |
-| MatchMate HUB          | Recibe resultados desde dispositivos de árbitros y los envía vía API | Escritura hacia SGTW |
-| Sitio Web de Wimbledon | Muestra resultados del torneo a los fans                             | Lectura              |
+| MatchMate HUB          | Recibe resultados desde dispositivos de árbitros y los envía vía WebSocket | Escritura hacia SGTW |
+| Sitio Web de Wimbledon | Muestra resultados del torneo a los fans y a la prensa               | Lectura              |
+| Plataformas de prensa  | Consumen resultados en formato RSS/JSON y reciben alertas push       | Lectura / notificación |
 
 
 ### 1.3 Clasificación de Actores
@@ -92,21 +94,21 @@
 > Inserte aquí su diagrama C1. Puede pegar una imagen exportada desde draw.io, Structurizr u otra herramienta.
 > Formatos aceptados: PNG, JPG o SVG embebido.
 
-```
 ![C1](C1.png)
-```
 
 ### 2.2 Descripción de Relaciones
 
 > Describa brevemente cada relación representada en el diagrama (actor/sistema → SGTW o SGTW → actor/sistema).
 
-| Origen        | Destino   | Protocolo | Propósito                 |
-| ------------- | -------   | --------- | ------------------------- |
-| Público       | Website   | HTTP      | Consultar resultados      |
-| Website       | SGTW      | REST      | Obtener datos del torneo  |
-| Director      | SGTW      | HTTPS     | Administrar torneo        |
-| Árbitro       | MatchMate | API       | Registrar resultados      |
-| MatchMate HUB | SGTW      | WebSocket | Enviar eventos de partido |
+| Origen        | Destino       | Protocolo | Propósito                                        |
+| ------------- | ------------- | --------- | ------------------------------------------------ |
+| Público       | Website       | HTTPS     | Consultar resultados del torneo                  |
+| Prensa        | Website       | HTTPS     | Consumir feed de resultados y alertas push       |
+| Website       | SGTW          | REST API  | Obtener datos del torneo en tiempo real          |
+| Director      | SGTW          | HTTPS     | Administrar draws, canchas y horarios            |
+| Voluntarios   | SGTW          | HTTPS     | Consultar y actualizar el draw, confirmar presencia |
+| Árbitro       | MatchMate     | WiFi      | Registrar resultados desde dispositivo MatchMate |
+| MatchMate HUB | SGTW          | WebSocket | Enviar eventos de partido en tiempo real         |
 
 
 ### 2.3 Leyenda del Diagrama
@@ -114,7 +116,7 @@
 > Describa los elementos visuales usados en su diagrama (colores, formas, íconos).
 
 | Elemento visual | Representa |
-|---|---||
+|---|---|
 | 🟦 Caja azul (sistema) | Sistemas de software internos: SGTW |
 | 🔲 Caja gris (sistema externo) | Sistema externo fuera del control de Wimbledon: MatchMate HUB y Sitio Web Wimbledon |
 | 👤 Forma de persona | Actor humano (usuario del sistema) |
@@ -128,29 +130,28 @@
 
 > Inserte aquí su diagrama C2.
 
-```
 ![C2](C2.png)
-```
 
 ### 3.2 Descripción de Contenedores
 
 > Describa cada contenedor propuesto en su diagrama.
 
-| Contenedor              | Tecnología           | Responsabilidad                      |
-| ----------------------- | -------------------- | ------------------------------------ |
-| API Gateway             | Node.js / NGINX      | Punto de entrada al sistema          |
-| Tournament Service      | Spring Boot / Django | Lógica del torneo                    |
-| Score Ingestion Service | Node.js async        | Recibe eventos de MatchMate          |
-| Notification Service    | Socket.io            | Envía actualizaciones en tiempo real |
-| Tournament DB           | MySQL                | Almacena datos del torneo            |
-| Cache                   | Redis                | Estado de partidos en tiempo real    |
+| Contenedor              | Tecnología           | Responsabilidad                                                  |
+| ----------------------- | -------------------- | ---------------------------------------------------------------- |
+| Admin UI                | React                | Interfaz interna para Director y Voluntarios; gestión de draws, canchas y horarios |
+| API Gateway             | Node.js / NGINX      | Punto de entrada único; autenticación, enrutamiento y control de acceso |
+| Tournament Service      | Spring Boot / Django | Lógica de negocio: crear draws, asignar canchas, gestionar walkovers |
+| Score Ingestion Service | Node.js async        | Recibe y procesa eventos de MatchMate vía WebSocket              |
+| Notification Service    | Node.js + Socket.io  | Envía actualizaciones en tiempo real al Sitio Web                |
+| Tournament DB           | MySQL                | Almacena draws, partidos, jugadores y asignaciones de cancha     |
+| Redis Cache             | Redis                | Estado de partidos en curso; soporta 50,000 lecturas simultáneas |
 
 
 ### 3.3 Descripción de Relaciones entre Contenedores
 
 > Describa las relaciones entre contenedores mostradas en el diagrama.
 
- Origen | Destino | Protocolo | Datos que fluyen |
+| Origen | Destino | Protocolo | Datos que fluyen |
 |---|---|---|---|
 | Sitio Web Wimbledon | API Gateway | REST API | Solicitudes de datos del torneo (partidos, draws, resultados) |
 | Admin UI | API Gateway | REST API | Operaciones de gestión: administración del torneo y actualizaciones del draw |
@@ -176,10 +177,7 @@ Cada contenedor tiene una única razón de existir (SoC): el Score Ingestion Ser
 ### 4.1 Diagrama de Componentes
 
 > Inserte aquí su diagrama C3 del Tournament Service.
-```
-
-
-```
+![C3](C3.png)
 
 ### 4.2 Descripción de Componentes
 
@@ -300,7 +298,7 @@ La separación de contenedores en el C2 asegura que cada tipo de cambio quede co
 
 **Decisiones de diseño a destacar:**
 
-- Se optó por unificar a Fans y Prensa en un único actor "Público" en el C1 y C2, dado que ambos interactúan con el sistema de la misma forma: consumo de resultados a través del Sitio Web, sin acceso directo al SGTW.
+- Se optó por unificar a Fans y Prensa en un único actor "Público / Audience" en el C1 y C2 a nivel de diagrama visual, dado que ambos interactúan con el sistema de la misma forma: consumo de resultados a través del Sitio Web, sin acceso directo al SGTW. No obstante, se documentan como actores separados en la Tarea 1 por tener necesidades diferenciadas (alertas push para la prensa).
 - Se eligió Redis como capa de caché para soportar las 50,000 lecturas simultáneas proyectadas, desacoplando la carga de lectura de la base de datos MySQL y protegiendo la integridad del sistema en momentos pico del torneo.
 - Los diagramas C1, C2 y C3 fueron elaborados en Structurizr DSL para garantizar consistencia en la notación C4 estándar y facilitar la trazabilidad entre niveles.
 ---
