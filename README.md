@@ -10,7 +10,7 @@
 | **Integrante 1** | Ana Barraza |
 | **Integrante 2** | Betsy Arceo |
 | **Integrante 3** | Anahí Hull |
-| **Fecha de entrega** | |
+| **Fecha de entrega** | 03 de marzo, 2026 |
 | **Curso** | Arquitectura de Software |
 
 ---
